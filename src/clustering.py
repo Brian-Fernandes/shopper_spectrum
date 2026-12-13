@@ -61,30 +61,28 @@ def evaluate_kmeans_clusters(
 
 
 def assign_segment_labels(cluster_summary: pd.DataFrame) -> dict[int, str]:
-    """Map cluster IDs to business segments based on centroid Recency, Frequency, and Monetary.
+    """Rule-based labels for k=4, following the project spec.
 
-    Lower Recency indicates more recent activity; higher Frequency and Monetary
-    indicate stronger engagement and spend.
+    - High-Value: highest average Monetary
+    - At-Risk: highest average Recency (longest since last purchase)
+    - Occasional: of the remaining two, lower average Frequency
+    - Regular: of the remaining two, higher average Frequency
     """
-    ranked = cluster_summary.copy()
-    ranked["value_score"] = (
-        ranked["Monetary"].rank(pct=True)
-        + ranked["Frequency"].rank(pct=True)
-        - ranked["Recency"].rank(pct=True)
-    )
-    ranked = ranked.sort_values("value_score", ascending=False).reset_index(drop=True)
+    s = cluster_summary.set_index("Cluster")
 
-    default_labels = ["High-Value", "Regular", "Occasional", "At-Risk"]
-    label_map: dict[int, str] = {}
+    high_value = int(s["Monetary"].idxmax())
+    at_risk = int(s.drop(high_value)["Recency"].idxmax())
 
-    for idx, row in ranked.iterrows():
-        cluster_id = int(row["Cluster"])
-        if idx < len(default_labels):
-            label_map[cluster_id] = default_labels[idx]
-        else:
-            label_map[cluster_id] = f"Segment-{cluster_id}"
+    remaining = s.drop([high_value, at_risk])
+    occasional = int(remaining["Frequency"].idxmin())
+    regular = int(remaining.drop(occasional).index[0])
 
-    return label_map
+    return {
+        high_value: "High-Value",
+        regular: "Regular",
+        occasional: "Occasional",
+        at_risk: "At-Risk",
+    }
 
 
 def fit_and_save_clustering(
