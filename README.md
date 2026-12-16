@@ -45,7 +45,7 @@ shopper_spectrum/
 │       └── online_retail.csv
 ├── models/
 │   ├── cluster_label_map.joblib
-│   ├── item_similarity.joblib
+│   ├── name_similarity.joblib
 │   ├── kmeans_model.joblib
 │   └── rfm_scaler.joblib
 ├── notebooks/
