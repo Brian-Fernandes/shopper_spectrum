@@ -1,30 +1,14 @@
 # Shopper Spectrum
 
-An end-to-end retail analytics, RFM customer segmentation, and item-to-item product recommendation system built with Python, Scikit-learn, and Streamlit.
+A retail analytics project for a UK online gift retailer. It segments customers using RFM analysis and K-Means clustering, and it recommends products by matching product names with TF-IDF similarity. Both tools run in a Streamlit web app.
 
 ---
 
-## Project Overview
+## Features
 
-**Shopper Spectrum** transforms raw retail transaction records into customer behavioral segments, revenue and product analytics, and item-based product recommendations:
+**Customer Segmentation.** Predicts whether a customer is High-Value, Regular, Occasional, or At-Risk, based on their recency, frequency, and total spend.
 
-* **Data Preprocessing & EDA (`src/data_preprocessing.py`, `notebooks/01_nb.ipynb`):** Cleans raw transaction logs by removing missing `CustomerID` records, duplicate rows, `C`-prefixed cancelled invoices, and non-positive quantities or unit prices, while engineering `TotalAmount` and `YearMonth` features and analyzing revenue trends, top countries, and top products.
-* **RFM Customer Segmentation (`src/clustering.py`):** Computes `Recency`, `Frequency`, and `Monetary` metrics per customer across `4,338` active customers, applies `log1p` transformation and scaling, evaluates K-Means (`k = 2..8`) and Agglomerative (Ward) clustering, and maps clusters (`k = 4`) into **High-Value**, **Regular**, **Occasional**, and **At-Risk** segments.
-* **Item-to-Item Recommender (`src/recommender.py`):** Computes item-to-item cosine similarity across customer-item interactions across minimum interaction thresholds (`3`, `5`, and `10`) and returns top-N similar product recommendations.
-* **Interactive Streamlit Application (`app.py`):** Provides multi-view exploration across **Overview & EDA**, **Customer Segments (RFM)**, and **Product Recommender**.
-
----
-
-## Pipeline Highlights & Results
-
-* **Data Cleaning:** Reduces `541,909` raw rows (`8` columns) to `392,692` cleaned rows (`10` columns), retaining `72.5%` of raw records after filtering `135,080` missing `CustomerID` rows (`1,454` missing `Description` rows in raw data), `5,268` duplicates, `9,288` `'C'`-prefixed cancellations, `10,624` non-positive `Quantity` rows, and `2,517` non-positive `UnitPrice` rows.
-* **EDA & Revenue Metrics:** Tracks `$8,887,208.89` in total revenue, `18,532` unique orders, `4,338` active customers, and `$479.56` average order value, alongside monthly revenue trends, top countries by revenue (led by the United Kingdom), and top products by quantity.
-* **Customer Segments (`k = 4`):**
-  * **High-Value:** `709` customers (avg. recency `12.1` days, avg. frequency `13.79` orders, avg. monetary `$8,112.93`)
-  * **Regular:** `1,173` customers (avg. recency `70.1` days, avg. frequency `4.11` orders, avg. monetary `$1,804.82`)
-  * **Occasional:** `839` customers (avg. recency `18.2` days, avg. frequency `2.14` orders, avg. monetary `$543.06`)
-  * **At-Risk:** `1,617` customers (avg. recency `182.6` days, avg. frequency `1.32` orders, avg. monetary `$347.85`)
-* **Item Similarity & Saved Artifacts:** Evaluates catalog coverage (`87.95%` at min interactions `3`, `87.67%` at `5`, and `86.94%` at `10`) and exports `rfm_scaler.joblib`, `kmeans_model.joblib`, `cluster_label_map.joblib`, and `item_similarity.joblib` into `models/`.
+**Product Recommender.** Takes a product name, finds products whose names contain the words typed, and returns five similar products. The most popular match is used as the base.
 
 ---
 
@@ -32,50 +16,68 @@ An end-to-end retail analytics, RFM customer segmentation, and item-to-item prod
 
 ```text
 shopper_spectrum/
-├── .gitignore
+├── .streamlit/
+│   └── config.toml
 ├── app.py
-├── README.md
-├── requirements.txt
 ├── data/
 │   ├── processed/
-│   │   ├── .gitkeep
 │   │   └── cleaned_transactions.parquet
 │   └── raw/
-│       ├── .gitkeep
 │       └── online_retail.csv
 ├── models/
 │   ├── cluster_label_map.joblib
-│   ├── name_similarity.joblib
 │   ├── kmeans_model.joblib
+│   ├── name_similarity.joblib
 │   └── rfm_scaler.joblib
 ├── notebooks/
 │   └── 01_nb.ipynb
-└── src/
-    ├── __init__.py
-    ├── clustering.py
-    ├── data_preprocessing.py
-    └── recommender.py
+├── src/
+│   ├── __init__.py
+│   ├── clustering.py
+│   ├── data_preprocessing.py
+│   └── recommender.py
+├── requirements.txt
+└── README.md
 ```
 
 ---
 
-## Setup & Usage
+## Dataset
 
-1. **Clone the repository and install dependencies:**
+The project uses the Online Retail dataset of UK transactions. The raw file has 541,909 rows and 8 columns. After cleaning, 392,692 rows remain.
+
+Cleaning removes rows with no `CustomerID`, cancelled invoices (those starting with `C`), rows with zero or negative quantity or unit price, blank descriptions, and exact duplicates.
+
+---
+
+## Method
+
+**Data preparation.** The notebook cleans the raw data, adds `TotalAmount` and `YearMonth` columns, and saves the result to `data/processed/cleaned_transactions.parquet`.
+
+**Segmentation.** Recency, Frequency, and Monetary are calculated for 4,338 customers. Values are log-transformed, standardised, and clustered with K-Means at k = 4. Clusters are labelled by rule: highest spend is High-Value, longest time since purchase is At-Risk, and of the remaining two, lower purchase frequency is Occasional and higher is Regular. The elbow curve and silhouette scores were used to choose k.
+
+**Product recommendation.** Product names are converted to TF-IDF vectors, and cosine similarity is computed between all product pairs. The top 15 most similar names for each product are saved to `models/name_similarity.joblib`. At search time, the app keeps products whose names contain every word typed, ranks them by how many customers bought them, and returns the five closest names to the most popular match.
+
+---
+
+## Setup
+
+1. Clone the repository and install the requirements:
 
    ```bash
-   git clone [https://github.com/Brian-Fernandes/shopper_spectrum.git](https://github.com/Brian-Fernandes/shopper_spectrum.git)
+   git clone https://github.com/Brian-Fernandes/shopper_spectrum.git
    cd shopper_spectrum
    pip install -r requirements.txt
    ```
 
-2. **Place the dataset and generate or refresh artifacts (if needed):**
+2. Place `online_retail.csv` in `data/raw/`.
 
-   * Place `online_retail.csv` inside `data/raw/`.
-   * Run `notebooks/01_nb.ipynb` if you want to regenerate `data/processed/cleaned_transactions.parquet` or re-export the `.joblib` artifacts in `models/`.
+3. Run `notebooks/01_nb.ipynb` from top to bottom. This creates the processed data and all files in `models/`.
 
-3. **Run the Streamlit dashboard:**
+4. Start the app:
 
    ```bash
    streamlit run app.py
    ```
+
+The app opens at `http://localhost:8501`.
